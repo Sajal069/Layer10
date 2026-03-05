@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+
+# Node
+frontend/node_modules/
+frontend/.next/
+
+# Artifacts
+artifacts/extractions/*.json
+artifacts/checkpoints/*.json
+artifacts/context_packs/*.json
+artifacts/merge_ledger.jsonl
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Datasets
+enron_mail_20150507/
