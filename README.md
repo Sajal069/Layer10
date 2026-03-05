@@ -212,6 +212,12 @@ npm install
 set NEXT_PUBLIC_API_BASE=http://localhost:8000
 npm run dev
 ```
+Or 
+
+```bash
+cd frontend 
+docker run -p 3000:3000 `  --mount type=bind,source="${PWD}",target=/app `  --mount type=volume,source=layer10_node_modules,target=/app/node_modules `  frontend
+```
 
 UI default: `http://localhost:3000`
 
