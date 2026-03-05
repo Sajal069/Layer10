@@ -177,6 +177,9 @@ API default: `http://localhost:8000`
 python -m backend.scripts.ingest_emails --limit 2000
 ```
 
+The script shows a live progress bar (percentage, ETA, rate, and counters).
+Use `--no-progress` if you want plain output only.
+
 For full corpus (no limit), use:
 
 ```bash

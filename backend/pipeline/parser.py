@@ -40,6 +40,15 @@ class EnronEmailParser:
     def __init__(self, dataset_root: str):
         self.dataset_root = to_absolute_preserve(dataset_root)
 
+    def count_email_paths(self) -> int:
+        root = self.dataset_root
+        if not os.path.isdir(root):
+            raise FileNotFoundError(f"Dataset root not found: {root}")
+        count = 0
+        for _, _, filenames in os.walk(root):
+            count += len(filenames)
+        return count
+
     def iter_email_paths(self) -> Iterator[tuple[str, str]]:
         """Yield (relative_path, absolute_path) for every email file in the corpus."""
         root = self.dataset_root
@@ -151,4 +160,3 @@ class EnronEmailParser:
             body_sha256=body_sha,
             normalized_subject=normalized_subject,
         )
-

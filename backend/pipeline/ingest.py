@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from backend.config import Settings
 from backend.models import ClaimCandidate, EmailArtifact, EvidenceRef, IngestionStats
@@ -19,6 +19,9 @@ from backend.utils.text import compact_whitespace
 
 def _normalize_claim_text(text: str) -> str:
     return compact_whitespace(text.lower())
+
+
+ProgressCallback = Callable[[dict[str, Any]], None]
 
 
 class IngestionPipeline:
@@ -215,7 +218,14 @@ class IngestionPipeline:
 
         return sender_id, recipient_ids, people_upserted
 
-    def run(self, limit: int | None = None, start_index: int = 0, resume: bool = True) -> dict[str, Any]:
+    def run(
+        self,
+        limit: int | None = None,
+        start_index: int = 0,
+        resume: bool = True,
+        progress_callback: ProgressCallback | None = None,
+        total_files: int | None = None,
+    ) -> dict[str, Any]:
         if limit is None:
             effective_limit = self.settings.default_ingest_limit
         elif limit <= 0:
@@ -231,17 +241,38 @@ class IngestionPipeline:
 
         processed = 0
         run_started_at = datetime.now(tz=timezone.utc).isoformat()
+        last_file_index = start_index - 1
+
+        def emit_progress(stage: str) -> None:
+            if progress_callback is None:
+                return
+            progress_callback(
+                {
+                    "stage": stage,
+                    "run_started_at": run_started_at,
+                    "start_index": start_index,
+                    "file_index": last_file_index,
+                    "effective_limit": effective_limit,
+                    "total_files": total_files,
+                    "processed": processed,
+                    "stats": asdict(stats),
+                }
+            )
+
+        emit_progress("start")
 
         for file_index, (rel_path, abs_path) in enumerate(self.parser.iter_email_paths()):
             if file_index < start_index:
                 continue
             if effective_limit is not None and processed >= effective_limit:
                 break
+            last_file_index = file_index
 
             stats.scanned += 1
             artifact = self.parser.parse_email(rel_path=rel_path, abs_path=abs_path)
             if artifact is None:
                 stats.skipped += 1
+                emit_progress("update")
                 continue
 
             stats.parsed += 1
@@ -274,6 +305,7 @@ class IngestionPipeline:
 
             if dedup.is_duplicate and self.settings.skip_duplicate_extraction:
                 processed += 1
+                emit_progress("update")
                 continue
 
             try:
@@ -297,6 +329,7 @@ class IngestionPipeline:
                 stats.claims_upserted += 1
 
             processed += 1
+            emit_progress("update")
 
             if processed % 100 == 0:
                 self._save_checkpoint(
@@ -318,10 +351,25 @@ class IngestionPipeline:
                 "completed_at": utc_now_iso(),
             }
         )
-        return {
+        out = {
             "run_started_at": run_started_at,
             "processed": processed,
             "start_index": start_index,
             "limit": effective_limit,
             "stats": asdict(stats),
         }
+        if progress_callback is not None:
+            progress_callback(
+                {
+                    "stage": "done",
+                    "run_started_at": run_started_at,
+                    "start_index": start_index,
+                    "file_index": last_file_index,
+                    "effective_limit": effective_limit,
+                    "total_files": total_files,
+                    "processed": processed,
+                    "stats": out["stats"],
+                    "result": out,
+                }
+            )
+        return out
