@@ -8,7 +8,6 @@ This repository implements a reproducible pipeline for:
 4. Serving retrieval and graph APIs through Flask.
 5. Exploring results in a lightweight Next.js visualization app.
 
-The design is aligned with the assignment sections in `DOC-20260227-WA0000..pdf`.
 
 ## Corpus Used
 
@@ -145,10 +144,6 @@ pip install -r requirements.txt
 ```
 
 ### 2) Environment
-
-```bash
-copy .env.example .env
-```
 
 Set at least:
 
